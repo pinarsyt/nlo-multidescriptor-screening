@@ -1,0 +1,189 @@
+Molecule,Stage,Input_file,Status
+M1,optimized geometry,inputs/geometries/optimized_xyz/M1.xyz,Recovered from Gaussian archive record
+M1,optimization restart,inputs/gaussian/optimization_restart/M1_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M1,frequency,inputs/gaussian/frequency/M1_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M1,static NLO,inputs/gaussian/static_nlo/M1_static_nlo.gjf,Reconstructed from reported method and final geometry
+M1,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M1_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M1,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M1_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M2,optimized geometry,inputs/geometries/optimized_xyz/M2.xyz,Recovered from Gaussian archive record
+M2,optimization restart,inputs/gaussian/optimization_restart/M2_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M2,frequency,inputs/gaussian/frequency/M2_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M2,static NLO,inputs/gaussian/static_nlo/M2_static_nlo.gjf,Reconstructed from reported method and final geometry
+M2,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M2_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M2,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M2_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M3,optimized geometry,inputs/geometries/optimized_xyz/M3.xyz,Recovered from Gaussian archive record
+M3,optimization restart,inputs/gaussian/optimization_restart/M3_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M3,frequency,inputs/gaussian/frequency/M3_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M3,static NLO,inputs/gaussian/static_nlo/M3_static_nlo.gjf,Reconstructed from reported method and final geometry
+M3,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M3_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M3,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M3_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M4,optimized geometry,inputs/geometries/optimized_xyz/M4.xyz,Recovered from Gaussian archive record
+M4,optimization restart,inputs/gaussian/optimization_restart/M4_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M4,frequency,inputs/gaussian/frequency/M4_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M4,static NLO,inputs/gaussian/static_nlo/M4_static_nlo.gjf,Reconstructed from reported method and final geometry
+M4,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M4_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M4,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M4_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M5,optimized geometry,inputs/geometries/optimized_xyz/M5.xyz,Recovered from Gaussian archive record
+M5,optimization restart,inputs/gaussian/optimization_restart/M5_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M5,frequency,inputs/gaussian/frequency/M5_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M5,static NLO,inputs/gaussian/static_nlo/M5_static_nlo.gjf,Reconstructed from reported method and final geometry
+M5,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M5_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M5,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M5_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M5,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M5_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M6,optimized geometry,inputs/geometries/optimized_xyz/M6.xyz,Recovered from Gaussian archive record
+M6,optimization restart,inputs/gaussian/optimization_restart/M6_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M6,frequency,inputs/gaussian/frequency/M6_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M6,static NLO,inputs/gaussian/static_nlo/M6_static_nlo.gjf,Reconstructed from reported method and final geometry
+M6,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M6_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M6,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M6_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M7,optimized geometry,inputs/geometries/optimized_xyz/M7.xyz,Recovered from Gaussian archive record
+M7,optimization restart,inputs/gaussian/optimization_restart/M7_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M7,frequency,inputs/gaussian/frequency/M7_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M7,static NLO,inputs/gaussian/static_nlo/M7_static_nlo.gjf,Reconstructed from reported method and final geometry
+M7,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M7_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M7,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M7_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M8,optimized geometry,inputs/geometries/optimized_xyz/M8.xyz,Recovered from Gaussian archive record
+M8,optimization restart,inputs/gaussian/optimization_restart/M8_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M8,frequency,inputs/gaussian/frequency/M8_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M8,static NLO,inputs/gaussian/static_nlo/M8_static_nlo.gjf,Reconstructed from reported method and final geometry
+M8,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M8_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M8,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M8_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M9,optimized geometry,inputs/geometries/optimized_xyz/M9.xyz,Recovered from Gaussian archive record
+M9,optimization restart,inputs/gaussian/optimization_restart/M9_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M9,frequency,inputs/gaussian/frequency/M9_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M9,static NLO,inputs/gaussian/static_nlo/M9_static_nlo.gjf,Reconstructed from reported method and final geometry
+M9,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M9_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M9,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M9_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M10,optimized geometry,inputs/geometries/optimized_xyz/M10.xyz,Recovered from Gaussian archive record
+M10,optimization restart,inputs/gaussian/optimization_restart/M10_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M10,frequency,inputs/gaussian/frequency/M10_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M10,static NLO,inputs/gaussian/static_nlo/M10_static_nlo.gjf,Reconstructed from reported method and final geometry
+M10,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M10_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M10,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M10_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M11,optimized geometry,inputs/geometries/optimized_xyz/M11.xyz,Recovered from Gaussian archive record
+M11,optimization restart,inputs/gaussian/optimization_restart/M11_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M11,frequency,inputs/gaussian/frequency/M11_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M11,static NLO,inputs/gaussian/static_nlo/M11_static_nlo.gjf,Reconstructed from reported method and final geometry
+M11,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M11_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M11,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M11_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M12,optimized geometry,inputs/geometries/optimized_xyz/M12.xyz,Recovered from Gaussian archive record
+M12,optimization restart,inputs/gaussian/optimization_restart/M12_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M12,frequency,inputs/gaussian/frequency/M12_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M12,static NLO,inputs/gaussian/static_nlo/M12_static_nlo.gjf,Reconstructed from reported method and final geometry
+M12,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M12_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M12,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M12_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M12,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M12_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M13,optimized geometry,inputs/geometries/optimized_xyz/M13.xyz,Recovered from Gaussian archive record
+M13,optimization restart,inputs/gaussian/optimization_restart/M13_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M13,frequency,inputs/gaussian/frequency/M13_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M13,static NLO,inputs/gaussian/static_nlo/M13_static_nlo.gjf,Reconstructed from reported method and final geometry
+M13,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M13_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M13,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M13_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M14,optimized geometry,inputs/geometries/optimized_xyz/M14.xyz,Recovered from Gaussian archive record
+M14,optimization restart,inputs/gaussian/optimization_restart/M14_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M14,frequency,inputs/gaussian/frequency/M14_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M14,static NLO,inputs/gaussian/static_nlo/M14_static_nlo.gjf,Reconstructed from reported method and final geometry
+M14,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M14_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M14,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M14_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M15,optimized geometry,inputs/geometries/optimized_xyz/M15.xyz,Recovered from Gaussian archive record
+M15,optimization restart,inputs/gaussian/optimization_restart/M15_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M15,frequency,inputs/gaussian/frequency/M15_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M15,static NLO,inputs/gaussian/static_nlo/M15_static_nlo.gjf,Reconstructed from reported method and final geometry
+M15,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M15_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M15,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M15_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M15,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M15_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M16,optimized geometry,inputs/geometries/optimized_xyz/M16.xyz,Recovered from Gaussian archive record
+M16,optimization restart,inputs/gaussian/optimization_restart/M16_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M16,frequency,inputs/gaussian/frequency/M16_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M16,static NLO,inputs/gaussian/static_nlo/M16_static_nlo.gjf,Reconstructed from reported method and final geometry
+M16,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M16_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M16,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M16_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M17,optimized geometry,inputs/geometries/optimized_xyz/M17.xyz,Recovered from Gaussian archive record
+M17,optimization restart,inputs/gaussian/optimization_restart/M17_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M17,frequency,inputs/gaussian/frequency/M17_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M17,static NLO,inputs/gaussian/static_nlo/M17_static_nlo.gjf,Reconstructed from reported method and final geometry
+M17,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M17_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M17,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M17_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M18,optimized geometry,inputs/geometries/optimized_xyz/M18.xyz,Recovered from Gaussian archive record
+M18,optimization restart,inputs/gaussian/optimization_restart/M18_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M18,frequency,inputs/gaussian/frequency/M18_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M18,static NLO,inputs/gaussian/static_nlo/M18_static_nlo.gjf,Reconstructed from reported method and final geometry
+M18,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M18_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M18,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M18_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M19,optimized geometry,inputs/geometries/optimized_xyz/M19.xyz,Recovered from Gaussian archive record
+M19,optimization restart,inputs/gaussian/optimization_restart/M19_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M19,frequency,inputs/gaussian/frequency/M19_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M19,static NLO,inputs/gaussian/static_nlo/M19_static_nlo.gjf,Reconstructed from reported method and final geometry
+M19,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M19_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M19,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M19_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M20,optimized geometry,inputs/geometries/optimized_xyz/M20.xyz,Recovered from Gaussian archive record
+M20,optimization restart,inputs/gaussian/optimization_restart/M20_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M20,frequency,inputs/gaussian/frequency/M20_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M20,static NLO,inputs/gaussian/static_nlo/M20_static_nlo.gjf,Reconstructed from reported method and final geometry
+M20,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M20_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M20,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M20_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M21,optimized geometry,inputs/geometries/optimized_xyz/M21.xyz,Recovered from Gaussian archive record
+M21,optimization restart,inputs/gaussian/optimization_restart/M21_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M21,frequency,inputs/gaussian/frequency/M21_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M21,static NLO,inputs/gaussian/static_nlo/M21_static_nlo.gjf,Reconstructed from reported method and final geometry
+M21,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M21_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M21,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M21_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M22,optimized geometry,inputs/geometries/optimized_xyz/M22.xyz,Updated from verified minimum slurm-6170660.out
+M22,optimization restart,inputs/gaussian/optimization_restart/M22_opt_restart.gjf,Updated with verified minimum geometry from slurm-6170660.out
+M22,frequency,inputs/gaussian/frequency/M22_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M22,frequency,inputs/gaussian/frequency/M22_optfreq_verytight.gjf,Verified-minimum frequency input extracted from M1-M30_frequency_inputs.zip
+M22,static NLO,inputs/gaussian/static_nlo/M22_static_nlo.gjf,Updated from verified minimum geometry and slurm-617107x outputs
+M22,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M22_td_cyclohexane.gjf,Updated from verified minimum geometry and slurm-617107x outputs
+M22,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M22_1064nm.gjf,Updated from verified minimum dynamic output
+M22,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M22_532nm.gjf,Updated from verified minimum dynamic output
+M23,optimized geometry,inputs/geometries/optimized_xyz/M23.xyz,Recovered from Gaussian archive record
+M23,optimization restart,inputs/gaussian/optimization_restart/M23_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M23,frequency,inputs/gaussian/frequency/M23_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M23,static NLO,inputs/gaussian/static_nlo/M23_static_nlo.gjf,Reconstructed from reported method and final geometry
+M23,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M23_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M23,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M23_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M24,optimized geometry,inputs/geometries/optimized_xyz/M24.xyz,Recovered from Gaussian archive record
+M24,optimization restart,inputs/gaussian/optimization_restart/M24_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M24,frequency,inputs/gaussian/frequency/M24_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M24,static NLO,inputs/gaussian/static_nlo/M24_static_nlo.gjf,Reconstructed from reported method and final geometry
+M24,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M24_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M24,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M24_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M25,optimized geometry,inputs/geometries/optimized_xyz/M25.xyz,Recovered from Gaussian archive record
+M25,optimization restart,inputs/gaussian/optimization_restart/M25_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M25,frequency,inputs/gaussian/frequency/M25_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M25,static NLO,inputs/gaussian/static_nlo/M25_static_nlo.gjf,Reconstructed from reported method and final geometry
+M25,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M25_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M25,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M25_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M26,optimized geometry,inputs/geometries/optimized_xyz/M26.xyz,Recovered from Gaussian archive record
+M26,optimization restart,inputs/gaussian/optimization_restart/M26_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M26,frequency,inputs/gaussian/frequency/M26_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M26,static NLO,inputs/gaussian/static_nlo/M26_static_nlo.gjf,Reconstructed from reported method and final geometry
+M26,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M26_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M26,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M26_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M27,optimized geometry,inputs/geometries/optimized_xyz/M27.xyz,Recovered from Gaussian archive record
+M27,optimization restart,inputs/gaussian/optimization_restart/M27_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M27,frequency,inputs/gaussian/frequency/M27_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M27,static NLO,inputs/gaussian/static_nlo/M27_static_nlo.gjf,Reconstructed from reported method and final geometry
+M27,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M27_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M27,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M27_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M27,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M27_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M28,optimized geometry,inputs/geometries/optimized_xyz/M28.xyz,Recovered from Gaussian archive record
+M28,optimization restart,inputs/gaussian/optimization_restart/M28_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M28,frequency,inputs/gaussian/frequency/M28_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M28,static NLO,inputs/gaussian/static_nlo/M28_static_nlo.gjf,Reconstructed from reported method and final geometry
+M28,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M28_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M28,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M28_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M28,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M28_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M29,optimized geometry,inputs/geometries/optimized_xyz/M29.xyz,Recovered from Gaussian archive record
+M29,optimization restart,inputs/gaussian/optimization_restart/M29_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M29,frequency,inputs/gaussian/frequency/M29_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M29,static NLO,inputs/gaussian/static_nlo/M29_static_nlo.gjf,Reconstructed from reported method and final geometry
+M29,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M29_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M29,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M29_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
+M29,dynamic SHG 532 nm,inputs/gaussian/dynamic_shg/532nm_selected/M29_532nm.gjf,Reconstructed from production output route/archive and documented frequency
+M30,optimized geometry,inputs/geometries/optimized_xyz/M30.xyz,Recovered from Gaussian archive record
+M30,optimization restart,inputs/gaussian/optimization_restart/M30_opt_restart.gjf,Reconstructed; final geometry used as starting geometry
+M30,frequency,inputs/gaussian/frequency/M30_freq.gjf,Frequency input extracted from M1-M30_frequency_inputs.zip
+M30,static NLO,inputs/gaussian/static_nlo/M30_static_nlo.gjf,Reconstructed from reported method and final geometry
+M30,TD-DFT,inputs/gaussian/td_dft_cyclohexane/M30_td_cyclohexane.gjf,Reconstructed from reported method and final geometry
+M30,dynamic SHG 1064 nm,inputs/gaussian/dynamic_shg/1064nm/M30_1064nm.gjf,Reconstructed from production output route/archive and documented frequency
