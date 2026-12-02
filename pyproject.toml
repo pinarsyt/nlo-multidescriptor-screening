@@ -9,7 +9,7 @@ description = "Reproducible Gaussian parsing, molecular geometry, statistics and
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-only"
-authors = [{name = "Pinar Seyitdanlioglu Ozturk"}]
+authors = [{name = "Pınar Seyitdanlıoğlu"}]
 dependencies = [
   "numpy>=1.26",
   "pandas>=2.1",
@@ -23,6 +23,9 @@ nlo-screening = "nlo_screening.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+nlo_screening = ["data/*.csv"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,86 +1,191 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""End-to-end reproducibility pipeline."""
+"""End-to-end reproducibility pipeline.
+
+Every derived artefact in the repository, from the Gaussian inputs to the figures,
+is rebuilt from ``data/raw`` in one pass.
+"""
 from __future__ import annotations
 
 from pathlib import Path
 import json
 import pandas as pd
 
+from .extract import validate_hrs_averaging, validate_raw_outputs, write_processed
 from .figures import generate_all_figures
-from .gaussian import normal_termination, parse_dynamic_shg
+from .inputs import regenerate_inputs, regenerate_raw_manifest
+from .levels import REFERENCE_STATIC, STATIC_LEVELS
 from .statistics import complete_statistics
+
+REQUIRED_MASTER_COLUMNS = {
+    "Molecule",
+    "Family",
+    "Eg_eV",
+    "mu_D",
+    "beta_static_au",
+    "plane_RMSD_A",
+    "beta_SHG_1064_au",
+    "Fdisp_1064",
+    "log10_beta_static",
+    "beta_HRS_au",
+    "depolarization_ratio",
+    "beta_HRS_1064_au",
+    "depolarization_ratio_1064",
+    "F_HRS_1064",
+    "log10_beta_HRS",
+}
 
 
 def load_master(path: str | Path) -> pd.DataFrame:
     df = pd.read_csv(path)
-    required = {"Molecule", "Family", "Eg_eV", "mu_D", "beta_static_au", "plane_RMSD_A", "beta_SHG_1064_au"}
-    missing = required.difference(df.columns)
+    missing = REQUIRED_MASTER_COLUMNS.difference(df.columns)
     if missing:
         raise ValueError(f"Master table is missing required columns: {sorted(missing)}")
     if df["Molecule"].duplicated().any() or len(df) != 30:
-        raise ValueError("The master table must contain exactly one row for each of M1–M30.")
+        raise ValueError("The master table must contain exactly one row for each of M1-M30.")
     return df.sort_values("Molecule", key=lambda s: s.str[1:].astype(int)).reset_index(drop=True)
 
 
-def validate_dynamic_outputs(repo_root: str | Path, df: pd.DataFrame, tolerance: float = 1e-4) -> pd.DataFrame:
-    root = Path(repo_root)
-    rows = []
-    for wavelength, folder, file_col, value_col in [
-        (1064.0, root / "data/raw/dynamic_shg/1064nm", "Dynamic_SHG_file", "beta_SHG_1064_au"),
-        (532.0, root / "data/raw/dynamic_shg/532nm", "Dynamic_SHG_532_file", "beta_SHG_532_au"),
-    ]:
-        csv_path = root / ("data/processed/dynamic_SHG_1064nm_M1-M30.csv" if wavelength == 1064 else "data/processed/dynamic_SHG_532nm_selected.csv")
-        source = pd.read_csv(csv_path)
-        for _, row in source.iterrows():
-            path = folder / row[file_col]
-            parsed = parse_dynamic_shg(path, wavelength_nm=wavelength)
-            expected = float(row[value_col])
-            rows.append({
-                "Molecule": row["Molecule"],
-                "wavelength_nm": wavelength,
-                "file": path.name,
-                "normal_termination": normal_termination(path),
-                "parsed_beta_au": parsed.beta_total_au,
-                "expected_beta_au": expected,
-                "absolute_difference": abs(parsed.beta_total_au - expected),
-                "pass": bool(normal_termination(path) and abs(parsed.beta_total_au - expected) <= tolerance * max(1, abs(expected))),
-            })
-    return pd.DataFrame(rows)
-
-
 def write_statistics(stats: dict, outdir: str | Path) -> None:
-    out = Path(outdir); out.mkdir(parents=True, exist_ok=True)
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
     stats["spearman_rho"].to_csv(out / "spearman_rho.csv")
     stats["spearman_p"].to_csv(out / "spearman_pvalues.csv")
+    stats["cross_method_rho"].to_csv(out / "static_beta_cross_method_rho.csv")
+    stats["cross_method_p"].to_csv(out / "static_beta_cross_method_pvalues.csv")
+    stats["cross_method_hrs_rho"].to_csv(out / "static_HRS_cross_method_rho.csv")
+    stats["cross_method_hrs_p"].to_csv(out / "static_HRS_cross_method_pvalues.csv")
+    stats["cross_method_hrs_ranks"].to_csv(
+        out / "static_HRS_cross_method_ranks.csv", index=False
+    )
+    stats["descriptor_response"].to_csv(
+        out / "descriptor_response_spearman.csv", index=False
+    )
+    stats["response_pairs"].to_csv(out / "response_pair_spearman.csv", index=False)
+    stats["family_response_medians"].to_csv(
+        out / "family_response_medians.csv", index=False
+    )
     stats["pairwise"].to_csv(out / "family_pairwise_tests.csv", index=False)
     pca = stats["pca"]
     pca.scores.to_csv(out / "pca_scores.csv", index=False)
     pca.loadings.to_csv(out / "pca_loadings.csv")
-    ridge = stats["ridge"].copy(); ridge.pop("predictions", None)
+    ridge = stats["ridge"].copy()
+    ridge.pop("predictions", None)
     summary = {
+        "reference_level_of_theory": REFERENCE_STATIC.label,
         "kruskal": stats["kruskal"],
         "mu_all": stats["mu_all"],
-        "mu_without_M24_M26": stats["mu_without_M24_M26"],
+        "mu_without_static_beta_leaders": stats["mu_without_static_beta_leaders"],
         "plane_bivariate": stats["plane_bivariate"],
         "plane_partial": stats["plane_partial"],
         "pca_explained_variance_percent": pca.explained_variance_percent,
         "static_dynamic": stats["static_dynamic"],
+        "vector_hrs": stats["vector_hrs"],
+        "static_dynamic_hrs": stats["static_dynamic_hrs"],
         "dynamic_family_medians": stats["dynamic_family_medians"].to_dict(),
         "ridge": ridge,
     }
-    (out / "statistics_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / "statistics_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
+def vector_versus_hrs(df: pd.DataFrame) -> pd.DataFrame:
+    """Side-by-side vector and HRS ranking in the static limit and at 1064 nm.
+
+    ``rank_shift`` is the HRS rank minus the vector rank, so a positive value marks a
+    molecule that the HRS amplitude places lower than the vector contraction does.
+    That column is the whole point of the table: it is where the choice of response
+    measure changes which candidates reach the top of a shortlist.
+    """
+    table = df[
+        [
+            "Molecule",
+            "Family",
+            "beta_static_au",
+            "static_rank",
+            "beta_HRS_au",
+            "static_HRS_rank",
+            "depolarization_ratio",
+            "beta_SHG_1064_au",
+            "dynamic_rank",
+            "beta_HRS_1064_au",
+            "dynamic_HRS_rank",
+            "depolarization_ratio_1064",
+            "Fdisp_1064",
+            "F_HRS_1064",
+        ]
+    ].copy()
+    table["static_rank_shift"] = table["static_HRS_rank"] - table["static_rank"]
+    table["dynamic_rank_shift"] = table["dynamic_HRS_rank"] - table["dynamic_rank"]
+    return table
+
+
+def cross_method_hrs_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Static HRS amplitude and depolarization ratio at every archived level of theory."""
+    columns = ["Molecule", "Family"]
+    for level in STATIC_LEVELS:
+        columns.extend([f"beta_HRS_au_{level.slug}", f"depolarization_ratio_{level.slug}"])
+    return df[columns]
+
+
+def write_tables(df: pd.DataFrame, validation: pd.DataFrame, outdir: str | Path) -> list[Path]:
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    tables = {
+        "raw_output_validation.csv": validation,
+        "static_beta_ranking.csv": df.sort_values("beta_static_au", ascending=False),
+        "SHG_1064_ranking.csv": df.sort_values("beta_SHG_1064_au", ascending=False),
+        "Fdisp_1064_ranking.csv": df.sort_values("Fdisp_1064", ascending=False),
+        "static_HRS_ranking.csv": df.sort_values("beta_HRS_au", ascending=False),
+        "HRS_1064_ranking.csv": df.sort_values("beta_HRS_1064_au", ascending=False),
+        "F_HRS_1064_ranking.csv": df.sort_values("F_HRS_1064", ascending=False),
+        "vector_versus_HRS_ranking.csv": vector_versus_hrs(df),
+        "cross_method_static_HRS.csv": cross_method_hrs_table(df),
+        "frequency_no_imag_lowest.csv": df[
+            ["Molecule", "Family", "n_imaginary_frequencies", "lowest_frequency_cm1"]
+        ],
+    }
+    written = []
+    for name, frame in tables.items():
+        path = out / name
+        frame.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+        written.append(path)
+    return written
 
 
 def run_pipeline(repo_root: str | Path) -> dict:
     root = Path(repo_root)
+    processed = write_processed(root)
+    inputs = regenerate_inputs(root)
+    raw_manifest = regenerate_raw_manifest(root)
+    validation = validate_raw_outputs(root)
+    averaging = validate_hrs_averaging(root)
+
     df = load_master(root / "data/processed/master_molecular_descriptors.csv")
-    stats = complete_statistics(df)
-    write_statistics(stats, root / "results/statistics")
+    write_statistics(complete_statistics(df), root / "results/statistics")
     figures = generate_all_figures(df, root / "results/figures")
-    validation = validate_dynamic_outputs(root, df)
-    validation.to_csv(root / "results/tables/dynamic_output_validation.csv", index=False)
-    # Useful ranked tables.
-    df.sort_values("beta_static_au", ascending=False).to_csv(root / "results/tables/static_beta_ranking.csv", index=False)
-    df.sort_values("beta_SHG_1064_au", ascending=False).to_csv(root / "results/tables/SHG_1064_ranking.csv", index=False)
-    df.dropna(subset=["beta_SHG_532_au"]).sort_values("beta_SHG_532_au", ascending=False).to_csv(root / "results/tables/SHG_532_selected_ranking.csv", index=False)
-    return {"figures": [str(p) for p in figures], "validation_passed": bool(validation["pass"].all()), "n_dynamic_files": len(validation)}
+    tables = write_tables(df, validation, root / "results/tables")
+    averaging_path = root / "results/tables/hrs_averaging_validation.csv"
+    averaging.to_csv(averaging_path, index=False, encoding="utf-8", lineterminator="\n")
+    tables.append(averaging_path)
+    if not validation["pass"].all():
+        failed = validation.loc[~validation["pass"]]
+        raise RuntimeError(f"Raw-output validation failed for {len(failed)} file(s); see {root / 'results/tables'}")
+    if not averaging["pass"].all():
+        raise RuntimeError(f"HRS averaging cross-check failed; see {averaging_path}")
+    return {
+        "reference_level_of_theory": REFERENCE_STATIC.label,
+        "processed_tables": sorted(processed),
+        "n_gaussian_inputs": len(inputs),
+        "n_archived_outputs": len(raw_manifest),
+        "validation_passed": bool(validation["pass"].all()),
+        "hrs_averaging_passed": bool(averaging["pass"].all()),
+        "max_quadrature_relative_difference": float(
+            averaging["quadrature_relative_difference"].max()
+        ),
+        "max_orientation_relative_difference": float(
+            averaging["orientation_relative_difference"].max()
+        ),
+        "figures": [str(path) for path in figures],
+        "tables": [str(path) for path in tables],
+    }

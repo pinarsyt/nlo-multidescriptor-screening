@@ -24,8 +24,22 @@ def read_text(path: str | Path) -> str:
     return Path(path).read_text(encoding="utf-8", errors="replace")
 
 
+def _as_text(text_or_path: str | Path) -> str:
+    """Accept either a path or the output text itself.
+
+    Output text runs to tens of megabytes, so the path test is guarded by a length
+    and newline check; handing a whole output to ``Path.exists`` otherwise raises.
+    """
+    if isinstance(text_or_path, Path):
+        return read_text(text_or_path)
+    value = str(text_or_path)
+    if len(value) < 1024 and "\n" not in value and Path(value).exists():
+        return read_text(value)
+    return value
+
+
 def normal_termination(text_or_path: str | Path) -> bool:
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     return "Normal termination of Gaussian" in text and "Error termination" not in text
 
 
@@ -62,7 +76,7 @@ def parse_dynamic_shg(
     The Cartesian components differ after rotation but the norm is invariant.
     By default the last matching block is used, matching the deposited tables.
     """
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     blocks = _beta_blocks(text)
     if wavelength_nm is not None:
         blocks = [b for b in blocks if abs(b[0] - wavelength_nm) <= tolerance_nm]
@@ -106,7 +120,7 @@ class TDState:
 
 
 def parse_td_states(text_or_path: str | Path) -> list[TDState]:
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     pat = re.compile(
         rf"Excited State\s+(\d+):\s+([^\s]+).*?({DNUM})\s+eV\s+({DNUM})\s+nm\s+f=({DNUM})",
         re.I,
@@ -132,7 +146,7 @@ def parse_last_standard_orientation(text_or_path: str | Path) -> list[tuple[int,
 
     Each record is (center_number, atomic_number, x, y, z), with coordinates in Å.
     """
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     starts = [m.start() for m in re.finditer(r"Standard orientation:", text)]
     if not starts:
         starts = [m.start() for m in re.finditer(r"Input orientation:", text)]
@@ -159,7 +173,7 @@ def parse_last_standard_orientation(text_or_path: str | Path) -> list[tuple[int,
 
 def parse_frontier_orbitals(text_or_path: str | Path) -> tuple[float, float]:
     """Return the last alpha HOMO and first following alpha LUMO in hartree."""
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     occ = list(re.finditer(r"Alpha\s+occ\. eigenvalues --\s+(.+)", text))
     virt = list(re.finditer(r"Alpha\s+virt\. eigenvalues --\s+(.+)", text))
     if not occ or not virt:
@@ -173,7 +187,7 @@ def parse_frontier_orbitals(text_or_path: str | Path) -> tuple[float, float]:
 
 
 def parse_dipole_debye(text_or_path: str | Path) -> tuple[float, float, float, float]:
-    text = read_text(text_or_path) if Path(str(text_or_path)).exists() else str(text_or_path)
+    text = _as_text(text_or_path)
     pat = re.compile(
         rf"Dipole moment \(field-independent basis, Debye\):\s*\n\s*X=\s*({DNUM})\s+Y=\s*({DNUM})\s+Z=\s*({DNUM})\s+Tot=\s*({DNUM})",
         re.I,
@@ -182,3 +196,344 @@ def parse_dipole_debye(text_or_path: str | Path) -> tuple[float, float, float, f
     if not ms:
         raise ValueError("Dipole moment block was not found.")
     return tuple(_f(x) for x in ms[-1].groups())  # type: ignore[return-value]
+
+
+@dataclass(frozen=True)
+class JobHeader:
+    """The echoed Link 0 directives, route section, title and charge state."""
+
+    checkpoint: str | None
+    processors: int | None
+    memory: str | None
+    route: str
+    title: str
+    charge: int
+    multiplicity: int
+
+
+def _unwrap(lines: list[str]) -> str:
+    """Rejoin a Gaussian echo that was hard-wrapped at a fixed column.
+
+    The wrap breaks mid-token and indents every continuation by one space, so the
+    original text is recovered by dropping that space and concatenating with no
+    separator.
+    """
+    return "".join(line[1:] if line.startswith(" ") else line for line in lines)
+
+
+def _is_rule(line: str) -> bool:
+    return bool(re.fullmatch(r"\s*-{5,}\s*", line))
+
+
+def parse_route(text_or_path: str | Path) -> str:
+    """Return the first route section with its fixed-column wrapping removed."""
+    lines = _as_text(text_or_path).splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith(" #"):
+            block = []
+            for candidate in lines[index:]:
+                if _is_rule(candidate):
+                    break
+                block.append(candidate)
+            return _unwrap(block).strip()
+    raise ValueError("No route section was found.")
+
+
+def parse_title(text_or_path: str | Path) -> str:
+    """Return the title card that precedes the symbolic Z-matrix."""
+    lines = _as_text(text_or_path).splitlines()
+    for index, line in enumerate(lines):
+        if line.strip().startswith("Symbolic Z-matrix:"):
+            end = index - 1
+            while end >= 0 and not _is_rule(lines[end]):
+                end -= 1
+            start = end - 1
+            while start >= 0 and not _is_rule(lines[start]):
+                start -= 1
+            block = list(lines[start + 1:end])
+            if not block:
+                raise ValueError("The title card block is empty.")
+            return _unwrap(block).strip()
+    raise ValueError("No symbolic Z-matrix was found, so the title card cannot be located.")
+
+
+def parse_charge_multiplicity(text_or_path: str | Path) -> tuple[int, int]:
+    text = _as_text(text_or_path)
+    match = re.search(r"Charge\s*=\s*(-?\d+)\s+Multiplicity\s*=\s*(\d+)", text)
+    if not match:
+        raise ValueError("The charge and multiplicity line was not found.")
+    return int(match.group(1)), int(match.group(2))
+
+
+def parse_input_geometry(text_or_path: str | Path) -> list[tuple[str, float, float, float]]:
+    """Return the Cartesian geometry echoed in the symbolic Z-matrix, in angstrom."""
+    lines = _as_text(text_or_path).splitlines()
+    for index, line in enumerate(lines):
+        if line.strip().startswith("Symbolic Z-matrix:"):
+            atoms: list[tuple[str, float, float, float]] = []
+            for candidate in lines[index + 2:]:
+                if not candidate.strip():
+                    break
+                parts = candidate.split()
+                if len(parts) < 4:
+                    break
+                try:
+                    atoms.append((parts[0], float(parts[1]), float(parts[2]), float(parts[3])))
+                except ValueError:
+                    break
+            if not atoms:
+                raise ValueError("The symbolic Z-matrix carried no Cartesian coordinates.")
+            return atoms
+    raise ValueError("No symbolic Z-matrix was found.")
+
+
+def parse_job_header(text_or_path: str | Path) -> JobHeader:
+    text = _as_text(text_or_path)
+    checkpoint = re.search(r"(?m)^\s*%chk=(\S+)", text)
+    processors = re.search(r"(?m)^\s*%nprocshared=(\d+)", text)
+    memory = re.search(r"(?m)^\s*%mem=(\S+)", text)
+    charge, multiplicity = parse_charge_multiplicity(text)
+    return JobHeader(
+        checkpoint=checkpoint.group(1) if checkpoint else None,
+        processors=int(processors.group(1)) if processors else None,
+        memory=memory.group(1) if memory else None,
+        route=parse_route(text),
+        title=parse_title(text),
+        charge=charge,
+        multiplicity=multiplicity,
+    )
+
+
+def parse_stoichiometry(text_or_path: str | Path) -> str:
+    text = _as_text(text_or_path)
+    matches = re.findall(r"(?m)^\s*Stoichiometry\s+(\S+)", text)
+    if not matches:
+        raise ValueError("No stoichiometry line was found.")
+    return matches[0]
+
+
+def parse_perturbation_frequencies_au(text_or_path: str | Path) -> list[float]:
+    """Return the CPHF perturbation frequencies in atomic units."""
+    text = _as_text(text_or_path)
+    pattern = r"Using perturbation frequencies:\s*((?:\s*" + DNUM + r")+)"
+    match = re.search(pattern, text)
+    if not match:
+        raise ValueError("No perturbation-frequency line was found.")
+    return [_f(value) for value in re.findall(DNUM, match.group(1))]
+
+
+def _block_after(text: str, header: str, span: int = 4000) -> str:
+    index = text.find(header)
+    if index < 0:
+        raise ValueError("Section " + repr(header) + " was not found.")
+    start = index + len(header)
+    return text[start:start + span]
+
+
+def _axis_values(block: str, axes: Iterable[str], label: str) -> dict[str, float]:
+    values: dict[str, float] = {}
+    for axis in axes:
+        match = re.search(r"(?m)^\s*" + re.escape(axis) + r"\s+(" + DNUM + r")\s+", block)
+        if not match:
+            raise ValueError("Row " + repr(axis) + " is missing from the " + label + " block.")
+        values[axis] = _f(match.group(1))
+    return values
+
+
+@dataclass(frozen=True)
+class StaticPolarizability:
+    alpha_iso_au: float
+    alpha_aniso_au: float
+    alpha_xx_au: float
+    alpha_yy_au: float
+    alpha_zz_au: float
+
+
+def parse_static_polarizability(text_or_path: str | Path) -> StaticPolarizability:
+    """Parse the Alpha(0;0) table from the input-orientation property block."""
+    text = _as_text(text_or_path)
+    block = _block_after(text, "Dipole polarizability, Alpha (input orientation)")
+    alpha = _block_after(block, "Alpha(0;0):", span=1200)
+    values = _axis_values(alpha, ("iso", "aniso", "xx", "yy", "zz"), "Alpha(0;0)")
+    return StaticPolarizability(
+        values["iso"], values["aniso"], values["xx"], values["yy"], values["zz"]
+    )
+
+
+@dataclass(frozen=True)
+class StaticHyperpolarizability:
+    beta_x_au: float
+    beta_y_au: float
+    beta_z_au: float
+    beta_total_au: float
+    beta_total_1e30_esu: float
+
+
+def parse_static_hyperpolarizability(text_or_path: str | Path) -> StaticHyperpolarizability:
+    """Parse the Beta(0;0,0) vector from the input-orientation property block."""
+    text = _as_text(text_or_path)
+    block = _block_after(text, "First dipole hyperpolarizability, Beta (input orientation)")
+    beta = _block_after(block, "Beta(0;0,0):", span=1800)
+    values = _axis_values(beta, ("x", "y", "z"), "Beta(0;0,0)")
+    total = math.sqrt(sum(value * value for value in values.values()))
+    return StaticHyperpolarizability(
+        values["x"], values["y"], values["z"], total, total * AU_TO_1E30_ESU
+    )
+
+
+BETA_STATIC_COMPONENT_LABELS: tuple[str, ...] = (
+    "xxx",
+    "xxy",
+    "yxy",
+    "yyy",
+    "xxz",
+    "yxz",
+    "yyz",
+    "zxz",
+    "zyz",
+    "zzz",
+)
+"""The ten rows Gaussian prints under ``Beta(0;0,0)``.
+
+The labels are read literally as index triples. Under full permutation symmetry the
+ten triples cover the ten distinct component classes exactly once, so no renaming
+table is needed: ``yxy`` is beta_xyy, ``zxz`` is beta_xzz, ``yxz`` is beta_xyz.
+"""
+
+BETA_SHG_COMPONENT_LABELS: tuple[str, ...] = (
+    "xxx",
+    "yxx",
+    "zxx",
+    "xyx",
+    "yyx",
+    "zyx",
+    "xyy",
+    "yyy",
+    "zyy",
+    "xzx",
+    "yzx",
+    "zzx",
+    "xzy",
+    "yzy",
+    "zzy",
+    "xzz",
+    "yzz",
+    "zzz",
+)
+"""The eighteen rows Gaussian prints under ``Beta(-2w;w,w)``.
+
+The first label is the harmonic index and the remaining two are the equal-frequency
+input indices, which run over the six unordered pairs. Eighteen rows is the full
+count for a tensor symmetric only in its two input indices, so the printed set
+determines the SHG tensor without invoking Kleinman symmetry.
+"""
+
+BETA_ORIENTATIONS: tuple[str, ...] = ("input", "dipole")
+
+
+def _hyperpolarizability_section(text: str, orientation: str) -> str:
+    """Return the property listing printed in one of the two reported frames.
+
+    Gaussian repeats the hyperpolarizability block for the input orientation and for
+    the dipole orientation, and a frequency-dependent job prints several response
+    blocks inside each. The section runs from the first header in that frame to the
+    horizontal rule that closes the frame's listing.
+    """
+    if orientation not in BETA_ORIENTATIONS:
+        raise ValueError(f"orientation must be one of {BETA_ORIENTATIONS}, not {orientation!r}")
+    header = f"First dipole hyperpolarizability, Beta ({orientation} orientation)"
+    start = text.find(header)
+    if start < 0:
+        raise ValueError(f"No Beta block was printed in the {orientation} orientation.")
+    rule = re.search(r"(?m)^\s*-{20,}\s*$", text[start:])
+    return text[start:start + (rule.start() if rule else len(text) - start)]
+
+
+def _response_subblock(section: str, header: re.Match[str]) -> str:
+    """Return one response block, cut at the next ``Beta(`` header.
+
+    A DCSHG job prints ``Beta(0;0,0)``, ``Beta(-w;w,0)`` and ``Beta(-2w;w,w)`` inside
+    the same frame and reuses component labels between them, so an unbounded search
+    would read a row from the wrong response.
+    """
+    start = header.end()
+    following = re.search(r"(?m)^\s*Beta\(", section[start:])
+    return section[start:start + (following.start() if following else len(section) - start)]
+
+
+def _component_rows(block: str, labels: Iterable[str], label: str) -> dict[str, float]:
+    values: dict[str, float] = {}
+    for name in labels:
+        match = re.search(r"(?m)^\s*" + name + r"\s+(" + DNUM + r")\s+", block)
+        if not match:
+            raise ValueError(f"Component {name!r} is missing from the {label} block.")
+        values[name] = _f(match.group(1))
+    return values
+
+
+def parse_static_beta_components(
+    text_or_path: str | Path, orientation: str = "input"
+) -> dict[str, float]:
+    """Return the printed ``Beta(0;0,0)`` Cartesian components in atomic units."""
+    section = _hyperpolarizability_section(_as_text(text_or_path), orientation)
+    header = re.search(r"(?m)^\s*Beta\(0;0,0\):", section)
+    if not header:
+        raise ValueError(f"No Beta(0;0,0) block in the {orientation} orientation.")
+    block = _response_subblock(section, header)
+    return _component_rows(block, BETA_STATIC_COMPONENT_LABELS, "Beta(0;0,0)")
+
+
+def parse_shg_beta_components(
+    text_or_path: str | Path,
+    wavelength_nm: float | None = None,
+    orientation: str = "input",
+    tolerance_nm: float = 0.2,
+) -> tuple[float, dict[str, float]]:
+    """Return the fundamental wavelength and the printed ``Beta(-2w;w,w)`` components.
+
+    Passing ``wavelength_nm`` selects the matching block and raises when the job did
+    not compute it, so a run at the wrong frequency cannot be read as the requested one.
+    """
+    section = _hyperpolarizability_section(_as_text(text_or_path), orientation)
+    headers = list(
+        re.finditer(r"(?m)^\s*Beta\(-2w;w,w\)\s+w=\s*(%s)\s*nm:" % DNUM, section)
+    )
+    if wavelength_nm is not None:
+        headers = [m for m in headers if abs(_f(m.group(1)) - wavelength_nm) <= tolerance_nm]
+    if not headers:
+        target = "any wavelength" if wavelength_nm is None else f"{wavelength_nm:g} nm"
+        raise ValueError(f"No Beta(-2w;w,w) block for {target} in the {orientation} orientation.")
+    header = headers[-1]
+    block = _response_subblock(section, header)
+    return _f(header.group(1)), _component_rows(
+        block, BETA_SHG_COMPONENT_LABELS, "Beta(-2w;w,w)"
+    )
+
+
+def parse_harmonic_frequencies(text_or_path: str | Path) -> list[float]:
+    """Return every harmonic frequency in reciprocal centimetres.
+
+    Gaussian prints imaginary modes as negative numbers, so the sign carries the
+    saddle-point information and is preserved here.
+    """
+    text = _as_text(text_or_path)
+    values: list[float] = []
+    for match in re.finditer(r"(?m)^\s*Frequencies --\s+(.+)$", text):
+        values.extend(_f(item) for item in re.findall(DNUM, match.group(1)))
+    if not values:
+        raise ValueError("No harmonic frequencies were found.")
+    return values
+
+
+@dataclass(frozen=True)
+class OptimizationSummary:
+    completed: bool
+    steps: int
+
+
+def parse_optimization_summary(text_or_path: str | Path) -> OptimizationSummary:
+    text = _as_text(text_or_path)
+    return OptimizationSummary(
+        completed="Optimization completed" in text,
+        steps=len(re.findall(r"(?m)^\s*Step number\s+\d+", text)),
+    )
