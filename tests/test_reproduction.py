@@ -6,7 +6,12 @@ import pytest
 from scipy.stats import spearmanr
 
 from nlo_screening.extract import validate_hrs_averaging, validate_raw_outputs
-from nlo_screening.levels import ALL_LEVELS, MOLECULES, REFERENCE_STATIC_SLUG, STATIC_LEVELS
+from nlo_screening.levels import (
+    ALL_LEVELS,
+    MOLECULES,
+    REFERENCE_STATIC_SLUG,
+    STATIC_LEVELS,
+)
 from nlo_screening.pipeline import load_master
 from nlo_screening.statistics import (
     STATIC_BETA_COLUMNS,
@@ -38,7 +43,11 @@ def master() -> pd.DataFrame:
 
 @pytest.fixture(scope="module")
 def hrs_averaging() -> pd.DataFrame:
-    """Re-reads 150 archived outputs, so it is built once for the whole module."""
+    """Re-reads 150 archived outputs, so it is built once for the whole module.
+
+    Only the tests marked ``slow`` request it, so ``pytest -m "not slow"`` never
+    touches the archive.
+    """
     return validate_hrs_averaging(ROOT)
 
 
@@ -268,6 +277,7 @@ def test_the_leading_hrs_amplitude_is_reported_at_every_functional(master):
     assert row["beta_HRS_au_B3PW91_6-31Gdp"] == pytest.approx(17741.48, rel=5e-6)
 
 
+@pytest.mark.slow
 def test_every_hyper_rayleigh_result_survives_three_independent_checks(hrs_averaging):
     """Closed form against quadrature, input frame against dipole frame, and the printed vector."""
     report = hrs_averaging
@@ -278,6 +288,7 @@ def test_every_hyper_rayleigh_result_survives_three_independent_checks(hrs_avera
     assert report["pass"].all()
 
 
+@pytest.mark.slow
 def test_the_static_tensors_are_kleinman_symmetric_and_the_dynamic_ones_are_not(hrs_averaging):
     report = hrs_averaging
     static = report.loc[report["response_block"] == "Beta(0;0,0)", "kleinman_asymmetry"]
@@ -286,6 +297,7 @@ def test_the_static_tensors_are_kleinman_symmetric_and_the_dynamic_ones_are_not(
     assert dynamic.min() > 1e-5
 
 
+@pytest.mark.slow
 def test_every_archived_output_parses_and_terminates_normally():
     report = validate_raw_outputs(ROOT)
     assert len(report) == len(ALL_LEVELS) * len(MOLECULES) == 240

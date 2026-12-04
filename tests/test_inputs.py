@@ -5,8 +5,14 @@ import pandas as pd
 import pytest
 
 from nlo_screening.gaussian import parse_input_geometry, parse_job_header, parse_route
-from nlo_screening.inputs import SHG_FREQUENCY_AU, render_input
-from nlo_screening.levels import ALL_LEVELS, DYNAMIC_SHG, MOLECULES, OPTIMIZATION
+from nlo_screening.inputs import render_input
+from nlo_screening.levels import (
+    ALL_LEVELS,
+    DYNAMIC_SHG,
+    MOLECULES,
+    OPTIMIZATION,
+    SHG_FUNDAMENTAL_AU,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,8 +60,8 @@ def test_a_rendered_input_reproduces_the_header_and_geometry_of_its_output():
 
 def test_the_shg_input_carries_the_read_in_fundamental_frequency():
     rendered, _, _ = render_input(DYNAMIC_SHG, "M1", _output_text(DYNAMIC_SHG, "M1"))
-    assert f"{SHG_FREQUENCY_AU:.10f}" in rendered
-    assert SHG_FREQUENCY_AU == pytest.approx(0.042823, abs=5e-7)
+    assert f"{SHG_FUNDAMENTAL_AU:.10f}" in rendered
+    assert SHG_FUNDAMENTAL_AU == pytest.approx(0.042823, abs=5e-7)
 
 
 def test_the_connectivity_keyword_is_dropped_with_a_recorded_reason():

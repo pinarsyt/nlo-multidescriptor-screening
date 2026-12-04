@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import combinations
+
 import numpy as np
 import pandas as pd
-from scipy.stats import kruskal, mannwhitneyu, pearsonr, rankdata, spearmanr, t as student_t
+from scipy.stats import kruskal, mannwhitneyu, pearsonr, rankdata, spearmanr
+from scipy.stats import t as student_t
 from sklearn.decomposition import PCA
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
@@ -14,7 +16,7 @@ from sklearn.model_selection import LeaveOneOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .levels import STATIC_LEVELS
+from .levels import COMMON_BASIS_SET, STATIC_LEVELS
 
 FAMILY_ORDER = ["Ar-substituted", "R-substituted", "π-bridge"]
 
@@ -65,23 +67,28 @@ def holm_adjust(pvalues: list[float]) -> list[float]:
 
 
 def family_tests(df: pd.DataFrame, response: str = "log10_beta_static") -> tuple[dict, pd.DataFrame]:
-    groups = [df.loc[df["Family"] == fam, response].to_numpy() for fam in FAMILY_ORDER]
-    H, p = kruskal(*groups)
+    groups = [df.loc[df["Family"] == family, response].to_numpy() for family in FAMILY_ORDER]
+    kruskal_statistic, kruskal_pvalue = kruskal(*groups)
     rows = []
-    raw = []
-    pairs = list(combinations(FAMILY_ORDER, 2))
-    for a, b in pairs:
-        stat, pv = mannwhitneyu(
-            df.loc[df["Family"] == a, response],
-            df.loc[df["Family"] == b, response],
+    raw_pvalues = []
+    for first, second in combinations(FAMILY_ORDER, 2):
+        statistic, pvalue = mannwhitneyu(
+            df.loc[df["Family"] == first, response],
+            df.loc[df["Family"] == second, response],
             alternative="two-sided",
         )
-        raw.append(float(pv))
-        rows.append({"family_1": a, "family_2": b, "U": float(stat), "p_raw": float(pv)})
-    adj = holm_adjust(raw)
-    for row, pv in zip(rows, adj):
-        row["p_holm"] = pv
-    return {"H": float(H), "p": float(p)}, pd.DataFrame(rows)
+        raw_pvalues.append(float(pvalue))
+        rows.append(
+            {
+                "family_1": first,
+                "family_2": second,
+                "U": float(statistic),
+                "p_raw": float(pvalue),
+            }
+        )
+    for row, adjusted in zip(rows, holm_adjust(raw_pvalues)):
+        row["p_holm"] = adjusted
+    return {"H": float(kruskal_statistic), "p": float(kruskal_pvalue)}, pd.DataFrame(rows)
 
 
 def partial_spearman(
@@ -222,7 +229,7 @@ def response_pair_spearman(df: pd.DataFrame) -> pd.DataFrame:
         ("static vs 1064 nm vector", "beta_static_au", "beta_SHG_1064_au"),
         ("static vs 1064 nm HRS", "beta_HRS_au", "beta_HRS_1064_au"),
     ]
-    common_basis = [level for level in STATIC_LEVELS if level.basis_set == "6-31G(d,p)"]
+    common_basis = [level for level in STATIC_LEVELS if level.basis_set == COMMON_BASIS_SET]
     for measure, template in (("vector", "beta_static_au_{}"), ("HRS", "beta_HRS_au_{}")):
         for first, second in combinations(common_basis, 2):
             pairs.append(
@@ -282,7 +289,7 @@ def complete_statistics(df: pd.DataFrame) -> dict:
     descriptors = ["Eg_eV", "mu_D", "alpha_iso_au", "delta_alpha_au", "lambda_max_nm", "fmax", "log10_beta_static"]
     rho, pvals = spearman_matrix(df, descriptors)
     cross_rho, cross_p = cross_method_static_beta(df)
-    kw, pairwise = family_tests(df)
+    kruskal_summary, pairwise = family_tests(df)
     leaders = df.nlargest(3, "beta_static_au")["Molecule"].tolist()
     without_top = df.loc[~df["Molecule"].isin(leaders)]
     mu_all = spearmanr(df["mu_D"], df["log10_beta_static"])
@@ -316,7 +323,7 @@ def complete_statistics(df: pd.DataFrame) -> dict:
             "rho": float(static_dynamic_hrs.statistic),
             "p": float(static_dynamic_hrs.pvalue),
         },
-        "kruskal": kw,
+        "kruskal": kruskal_summary,
         "pairwise": pairwise,
         "mu_all": {"rho": float(mu_all.statistic), "p": float(mu_all.pvalue)},
         "mu_without_static_beta_leaders": {

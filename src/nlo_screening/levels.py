@@ -12,6 +12,8 @@ HARTREE_TO_EV = 27.211386245988
 SHG_FUNDAMENTAL_NM = 1064.0
 # omega (a.u.) = 45.56335252 / lambda (nm); Gaussian echoes the value to six decimals.
 HARTREE_NM_PRODUCT = 45.56335252
+# The perturbation frequency the SHG jobs were run at, read in by CPHF=RdFreq.
+SHG_FUNDAMENTAL_AU = HARTREE_NM_PRODUCT / SHG_FUNDAMENTAL_NM
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,15 @@ ALL_LEVELS: tuple[Level, ...] = (OPTIMIZATION, FREQUENCY, *STATIC_LEVELS, TD_DFT
 # The reference level for the ranked analysis. The dynamic SHG and TD-DFT jobs were
 # run at this level, so a dispersion factor built from it compares like with like.
 REFERENCE_STATIC_SLUG = "CAM-B3LYP_6-31plusGdp"
+
+# The basis set three of the four static levels share. A comparison restricted to it
+# changes the functional alone.
+COMMON_BASIS_SET = "6-31G(d,p)"
+
+# The abscissa of the cross-functional figure: the reference functional at the common
+# basis set, so each panel differs from it in the functional or in the diffuse functions
+# but not in both at once.
+FUNCTIONAL_COMPARISON_SLUG = "CAM-B3LYP_6-31Gdp"
 
 MOLECULES: tuple[str, ...] = tuple(f"M{index}" for index in range(1, 31))
 

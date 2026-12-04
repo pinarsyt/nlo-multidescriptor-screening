@@ -6,26 +6,42 @@ printed size and needs no rescaling afterwards.
 """
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Final
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 from scipy.stats import kruskal, spearmanr
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 from .labeling import label_points
-from .levels import STATIC_LEVELS
-from .statistics import STATIC_BETA_COLUMNS
+from .levels import FUNCTIONAL_COMPARISON_SLUG, STATIC_LEVELS, static_level
+from .statistics import FAMILY_ORDER, STATIC_BETA_COLUMNS
 
-FAMILY_ORDER: Final = ["Ar-substituted", "R-substituted", "π-bridge"]
-COLORS: Final = {fam: f"C{i}" for i, fam in enumerate(FAMILY_ORDER)}
+COLORS: Final = {family: f"C{index}" for index, family in enumerate(FAMILY_ORDER)}
 MARKERS: Final = dict(zip(FAMILY_ORDER, ("o", "s", "^")))
+# The box-plot ticks drop the shared "-substituted" suffix so the labels fit the
+# single-column width without rotation.
+FAMILY_TICK_LABELS: Final = [family.replace("-substituted", "") for family in FAMILY_ORDER]
+
+# Applied around the drawing itself rather than at import time, so importing this
+# module neither selects a backend nor changes the caller's font settings. Matplotlib
+# does not restore `backend` on leaving an rc context, so the non-interactive backend
+# stays selected for the rest of the process once figures have been drawn.
+FIGURE_RC: Final[dict[str, object]] = {
+    "backend": "Agg",
+    "font.family": "DejaVu Sans",
+    "font.size": 9.0,
+    "axes.unicode_minus": True,
+    "savefig.transparent": False,
+    # A fixed salt keeps SVG element identifiers stable between runs.
+    "svg.hashsalt": "nlo-screening",
+}
 
 # The molecules the vector and HRS rankings disagree about: the three vector leaders,
 # the three HRS leaders, and M22, whose rank shift is the largest in the library.
@@ -161,8 +177,13 @@ def _save(fig, out: Path, stem: str) -> Path:
     common = dict(facecolor="white")
     fig.savefig(png_path, dpi=600, **common)
     fig.savefig(tiff_dir / f"{stem}.tiff", dpi=600, pil_kwargs={"compression": "tiff_lzw"}, **common)
-    fig.savefig(pdf_dir / f"{stem}.pdf", **common)
-    fig.savefig(svg_dir / f"{stem}.svg", **common)
+    # Creation dates are omitted so a re-run rewrites the vector files byte for byte.
+    fig.savefig(pdf_dir / f"{stem}.pdf", metadata={"CreationDate": None}, **common)
+    # Matplotlib writes SVG through a text-mode handle; render to a buffer and write
+    # with LF so the file matches the committed, LF-normalised copy on every platform.
+    svg_buffer = io.StringIO()
+    fig.savefig(svg_buffer, format="svg", metadata={"Date": None}, **common)
+    (svg_dir / f"{stem}.svg").write_text(svg_buffer.getvalue(), encoding="utf-8", newline="")
     plt.close(fig)
     return png_path
 
@@ -325,8 +346,9 @@ def _rank_comparison(df: pd.DataFrame, out: Path) -> Path:
 def _depolarization_cluster_limits(values: pd.Series) -> tuple[float, float]:
     """Axis limits for the densest depolarization-ratio cluster.
 
-    The cut is the midpoint of the widest gap in the sorted ratios, so the expanded
-    panel follows the distribution instead of a bound fixed for one table.
+    The cluster is the run of sorted ratios that ends at the widest gap between
+    consecutive values, padded by a ninth of its own spread. The cut therefore follows
+    the distribution instead of a bound fixed for one table.
     """
     ordered = np.sort(values.to_numpy())
     cluster = ordered[: int(np.argmax(np.diff(ordered))) + 1]
@@ -336,6 +358,9 @@ def _depolarization_cluster_limits(values: pd.Series) -> tuple[float, float]:
 
 
 CALLOUT_MIN_GAP: Final = 0.075
+# The open ring drawn around a called-out marker, large enough to sit outside the
+# marker itself. It carries no data, so it is one fixed size like the markers.
+CALLOUT_RING_SIZE: Final = 70
 
 
 def _callout_labels(ax, data: pd.DataFrame, x: str, y: str, fonts: dict[str, float], column: float) -> None:
@@ -359,7 +384,15 @@ def _callout_labels(ax, data: pd.DataFrame, x: str, y: str, fonts: dict[str, flo
         if placed:
             height = min(height, placed[-1] - CALLOUT_MIN_GAP)
         placed.append(height)
-        ax.scatter(row[x], row[y], s=70, facecolor="none", edgecolor="black", linewidth=0.7, zorder=5)
+        ax.scatter(
+            row[x],
+            row[y],
+            s=CALLOUT_RING_SIZE,
+            facecolor="none",
+            edgecolor="black",
+            linewidth=0.7,
+            zorder=5,
+        )
         ax.annotate(
             str(row["Molecule"]),
             xy=(row[x], row[y]),
@@ -409,6 +442,27 @@ def _amplitude_versus_depolarization(df: pd.DataFrame, out: Path) -> Path:
     return _save(fig, out, stem)
 
 
+def _family_index_spans(df: pd.DataFrame) -> list[tuple[str, int, int]]:
+    """The first and last molecule number of each family, in molecule-number order.
+
+    The enhancement panel draws one family block per span of the molecule axis, which
+    is only meaningful while each family occupies a contiguous run of numbers. A
+    library that interleaved them would need a different panel, so the condition is
+    checked here instead of being assumed by a hard-coded boundary.
+    """
+    numbers = df["Molecule"].str[1:].astype(int)
+    spans: list[tuple[str, int, int]] = []
+    for family in FAMILY_ORDER:
+        members = numbers[df["Family"] == family]
+        first, last = int(members.min()), int(members.max())
+        if len(members) != last - first + 1:
+            raise ValueError(
+                f"The {family} family does not occupy a contiguous run of molecule numbers."
+            )
+        spans.append((family, first, last))
+    return sorted(spans, key=lambda span: span[1])
+
+
 def _frequency_enhancement(df: pd.DataFrame, out: Path) -> Path:
     """Enhancement factors of the vector and the HRS amplitude at a 1064 nm fundamental.
 
@@ -420,9 +474,10 @@ def _frequency_enhancement(df: pd.DataFrame, out: Path) -> Path:
     fonts = _font_profile(width)
     marker_size = MARKER_SIZE_SINGLE if _is_single(width) else MARKER_SIZE_WIDE
     index = df["Molecule"].str[1:].astype(int).to_numpy()
+    spans = _family_index_spans(df)
     ax.axhline(1.0, linestyle="--", linewidth=0.6, color="0.45", zorder=1)
-    for boundary in (10.5, 20.5):
-        ax.axvline(boundary, linestyle=":", linewidth=0.55, color="0.6", zorder=1)
+    for _, _, last in spans[:-1]:
+        ax.axvline(last + 0.5, linestyle=":", linewidth=0.55, color="0.6", zorder=1)
     series = (
         ("Fdisp_1064", "Vector, Fvec", "C0", "o"),
         ("F_HRS_1064", "HRS, FHRS", "C3", "D"),
@@ -442,11 +497,24 @@ def _frequency_enhancement(df: pd.DataFrame, out: Path) -> Path:
     ax.set_xlim(0.2, len(df) + 0.8)
     ax.set_xticks(range(1, len(df) + 1))
     ax.set_xticklabels([str(value) for value in range(1, len(df) + 1)], fontsize=fonts["tick"] - 1.2)
-    _set_labels(ax, "Molecule number, M1 to M30", "Enhancement factor at 1064 nm", fonts)
+    _set_labels(
+        ax,
+        f"Molecule number, {df['Molecule'].iloc[0]} to {df['Molecule'].iloc[-1]}",
+        "Enhancement factor at 1064 nm",
+        fonts,
+    )
     _style(ax, fonts)
     top = float(max(df["Fdisp_1064"].max(), df["F_HRS_1064"].max()))
-    for centre, name in ((5.5, "Ar-substituted"), (15.5, "R-substituted"), (25.5, "π-bridge")):
-        ax.text(centre, top * 1.04, name, ha="center", va="bottom", fontsize=fonts["legend"], color="0.35")
+    for family, first, last in spans:
+        ax.text(
+            0.5 * (first + last),
+            top * 1.04,
+            family,
+            ha="center",
+            va="bottom",
+            fontsize=fonts["legend"],
+            color="0.35",
+        )
     ax.set_ylim(0.0, top * 1.16)
     ax.legend(
         fontsize=fonts["legend"],
@@ -469,9 +537,7 @@ def _functional_comparison(df: pd.DataFrame, out: Path) -> Path:
     reorders the library scatters around it.
     """
     stem = "main_static_vector_functional_comparison"
-    reference = next(
-        level for level in STATIC_LEVELS if level.slug == "CAM-B3LYP_6-31Gdp"
-    )
+    reference = static_level(FUNCTIONAL_COMPARISON_SLUG)
     others = [level for level in STATIC_LEVELS if level.slug != reference.slug]
     fig, axes, width = _new_figure(stem, panels=len(others))
     fonts = _font_profile(width)
@@ -504,18 +570,15 @@ def _functional_comparison(df: pd.DataFrame, out: Path) -> Path:
 
 
 def generate_all_figures(df: pd.DataFrame, outdir: str | Path) -> list[Path]:
+    """Draw every figure under the figure rc settings and return the PNG paths."""
+    with matplotlib.rc_context(FIGURE_RC):
+        return _draw_all_figures(df, outdir)
+
+
+def _draw_all_figures(df: pd.DataFrame, outdir: str | Path) -> list[Path]:
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     paths: list[Path] = []
-
-    plt.rcParams.update(
-        {
-            "font.family": "DejaVu Sans",
-            "font.size": 9.0,
-            "axes.unicode_minus": True,
-            "savefig.transparent": False,
-        }
-    )
 
     # Figure 2: geometry map.
     stem = "main_geometry_map"
@@ -582,11 +645,13 @@ def generate_all_figures(df: pd.DataFrame, outdir: str | Path) -> list[Path]:
     stem = "main_family_boxplot"
     fig, ax, width = _new_figure(stem)
     fonts = _font_profile(width)
-    groups = [df.loc[df.Family == fam, "log10_beta_static"].to_numpy() for fam in FAMILY_ORDER]
+    groups = [
+        df.loc[df["Family"] == family, "log10_beta_static"].to_numpy() for family in FAMILY_ORDER
+    ]
     _, p_value = kruskal(*groups)
     ax.boxplot(
         groups,
-        positions=np.arange(3),
+        positions=np.arange(len(FAMILY_ORDER)),
         widths=0.53,
         showfliers=False,
         boxprops={"linewidth": 0.75},
@@ -595,22 +660,28 @@ def generate_all_figures(df: pd.DataFrame, outdir: str | Path) -> list[Path]:
         medianprops={"linewidth": 0.9},
     )
     plotdf = df.copy()
-    plotdf["x_family"] = plotdf["Family"].map({fam: i for i, fam in enumerate(FAMILY_ORDER)}).astype(float)
+    plotdf["x_family"] = (
+        plotdf["Family"]
+        .map({family: position for position, family in enumerate(FAMILY_ORDER)})
+        .astype(float)
+    )
     marker_size = MARKER_SIZE_SINGLE if _is_single(width) else MARKER_SIZE_WIDE
-    for fam in FAMILY_ORDER:
-        idx = plotdf.index[plotdf.Family == fam]
-        plotdf.loc[idx, "x_plot"] = plotdf.loc[idx, "x_family"].to_numpy() + np.linspace(-0.11, 0.11, len(idx))
+    for family in FAMILY_ORDER:
+        idx = plotdf.index[plotdf["Family"] == family]
+        plotdf.loc[idx, "x_plot"] = plotdf.loc[idx, "x_family"].to_numpy() + np.linspace(
+            -0.11, 0.11, len(idx)
+        )
         sub = plotdf.loc[idx]
         ax.scatter(
             sub["x_plot"],
             sub["log10_beta_static"],
             s=marker_size,
-            color=COLORS[fam],
+            color=COLORS[family],
             edgecolor="white",
             linewidth=0.42,
             zorder=3,
         )
-    ax.set_xticks(range(3), ["Ar", "R", "π-bridge"], fontsize=fonts["tick"])
+    ax.set_xticks(range(len(FAMILY_ORDER)), FAMILY_TICK_LABELS, fontsize=fonts["tick"])
     ax.set_ylabel("log10(βtot / a.u.)", fontsize=fonts["axis"], labelpad=2.5)
     ax.set_title(f"Kruskal–Wallis p = {p_value:.4f}", fontsize=fonts["title"], pad=3.0)
     _style(ax, fonts)

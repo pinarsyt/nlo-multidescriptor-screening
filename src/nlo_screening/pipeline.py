@@ -6,14 +6,16 @@ is rebuilt from ``data/raw`` in one pass.
 """
 from __future__ import annotations
 
-from pathlib import Path
 import json
+from pathlib import Path
+
 import pandas as pd
 
 from .extract import validate_hrs_averaging, validate_raw_outputs, write_processed
 from .figures import generate_all_figures
 from .inputs import regenerate_inputs, regenerate_raw_manifest
-from .levels import REFERENCE_STATIC, STATIC_LEVELS
+from .levels import MOLECULES, REFERENCE_STATIC, STATIC_LEVELS
+from .provenance import utc_timestamp, write_dataset_fingerprint, write_evidence_pack
 from .statistics import complete_statistics
 
 REQUIRED_MASTER_COLUMNS = {
@@ -40,34 +42,31 @@ def load_master(path: str | Path) -> pd.DataFrame:
     missing = REQUIRED_MASTER_COLUMNS.difference(df.columns)
     if missing:
         raise ValueError(f"Master table is missing required columns: {sorted(missing)}")
-    if df["Molecule"].duplicated().any() or len(df) != 30:
-        raise ValueError("The master table must contain exactly one row for each of M1-M30.")
+    if df["Molecule"].duplicated().any() or len(df) != len(MOLECULES):
+        raise ValueError(
+            f"The master table must contain exactly one row for each of the "
+            f"{len(MOLECULES)} molecules {MOLECULES[0]}-{MOLECULES[-1]}."
+        )
     return df.sort_values("Molecule", key=lambda s: s.str[1:].astype(int)).reset_index(drop=True)
 
 
 def write_statistics(stats: dict, outdir: str | Path) -> None:
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
-    stats["spearman_rho"].to_csv(out / "spearman_rho.csv")
-    stats["spearman_p"].to_csv(out / "spearman_pvalues.csv")
-    stats["cross_method_rho"].to_csv(out / "static_beta_cross_method_rho.csv")
-    stats["cross_method_p"].to_csv(out / "static_beta_cross_method_pvalues.csv")
-    stats["cross_method_hrs_rho"].to_csv(out / "static_HRS_cross_method_rho.csv")
-    stats["cross_method_hrs_p"].to_csv(out / "static_HRS_cross_method_pvalues.csv")
-    stats["cross_method_hrs_ranks"].to_csv(
-        out / "static_HRS_cross_method_ranks.csv", index=False
-    )
-    stats["descriptor_response"].to_csv(
-        out / "descriptor_response_spearman.csv", index=False
-    )
-    stats["response_pairs"].to_csv(out / "response_pair_spearman.csv", index=False)
-    stats["family_response_medians"].to_csv(
-        out / "family_response_medians.csv", index=False
-    )
-    stats["pairwise"].to_csv(out / "family_pairwise_tests.csv", index=False)
+    stats["spearman_rho"].to_csv(out / "spearman_rho.csv", lineterminator="\n")
+    stats["spearman_p"].to_csv(out / "spearman_pvalues.csv", lineterminator="\n")
+    stats["cross_method_rho"].to_csv(out / "static_beta_cross_method_rho.csv", lineterminator="\n")
+    stats["cross_method_p"].to_csv(out / "static_beta_cross_method_pvalues.csv", lineterminator="\n")
+    stats["cross_method_hrs_rho"].to_csv(out / "static_HRS_cross_method_rho.csv", lineterminator="\n")
+    stats["cross_method_hrs_p"].to_csv(out / "static_HRS_cross_method_pvalues.csv", lineterminator="\n")
+    stats["cross_method_hrs_ranks"].to_csv(out / "static_HRS_cross_method_ranks.csv", index=False, lineterminator="\n")
+    stats["descriptor_response"].to_csv(out / "descriptor_response_spearman.csv", index=False, lineterminator="\n")
+    stats["response_pairs"].to_csv(out / "response_pair_spearman.csv", index=False, lineterminator="\n")
+    stats["family_response_medians"].to_csv(out / "family_response_medians.csv", index=False, lineterminator="\n")
+    stats["pairwise"].to_csv(out / "family_pairwise_tests.csv", index=False, lineterminator="\n")
     pca = stats["pca"]
-    pca.scores.to_csv(out / "pca_scores.csv", index=False)
-    pca.loadings.to_csv(out / "pca_loadings.csv")
+    pca.scores.to_csv(out / "pca_scores.csv", index=False, lineterminator="\n")
+    pca.loadings.to_csv(out / "pca_loadings.csv", lineterminator="\n")
     ridge = stats["ridge"].copy()
     ridge.pop("predictions", None)
     summary = {
@@ -155,6 +154,7 @@ def write_tables(df: pd.DataFrame, validation: pd.DataFrame, outdir: str | Path)
 
 def run_pipeline(repo_root: str | Path) -> dict:
     root = Path(repo_root)
+    started = utc_timestamp()
     processed = write_processed(root)
     inputs = regenerate_inputs(root)
     raw_manifest = regenerate_raw_manifest(root)
@@ -173,6 +173,10 @@ def run_pipeline(repo_root: str | Path) -> dict:
         raise RuntimeError(f"Raw-output validation failed for {len(failed)} file(s); see {root / 'results/tables'}")
     if not averaging["pass"].all():
         raise RuntimeError(f"HRS averaging cross-check failed; see {averaging_path}")
+    # Fingerprint and evidence pack last: the pack quotes the tables above, so it is
+    # written only once they exist and have passed their own checks.
+    fingerprint = write_dataset_fingerprint(root, processed)
+    evidence = write_evidence_pack(root, started)
     return {
         "reference_level_of_theory": REFERENCE_STATIC.label,
         "processed_tables": sorted(processed),
@@ -188,4 +192,6 @@ def run_pipeline(repo_root: str | Path) -> dict:
         ),
         "figures": [str(path) for path in figures],
         "tables": [str(path) for path in tables],
+        "dataset_fingerprint": str(fingerprint),
+        "evidence_pack": str(evidence),
     }

@@ -19,15 +19,16 @@ Scatter plots use a single marker size so that point area never encodes a second
 | TD-DFT, 10 singlet states, IEFPCM cyclohexane | CAM-B3LYP/6-31+G(d,p) | `TD=(NStates=10,Singlets) SCRF=(IEFPCM,Solvent=Cyclohexane)` |
 | Frequency-dependent SHG, 1064 nm fundamental | CAM-B3LYP/6-31+G(d,p) | `Polar=DCSHG CPHF=RdFreq` |
 
-Thirty molecules per stage, 240 outputs in total. `data/raw/file_manifest.csv` indexes all of them with the route each one ran.
+Thirty molecules per stage, 240 outputs in total. `data/raw/file_manifest.csv` indexes all of them with the route each one ran, and that manifest is the authoritative record: the routes above are the ones most molecules ran, not all eleven the archive contains. Four molecules needed a different convergence or SCF setting. M22 was optimized with `Opt=(VeryTight,CalcFC,MaxCycles=512,MaxStep=5)` under `SCF=(QC,MaxCycle=512)` at both the optimization and the frequency stage; M12 ran the frequency stage at the tight criterion with `SCF=QC`; M25 and M28 ran it at Gaussian's default criterion, `Opt=(MaxCycle=500)`, with `SCF=QC`. The six static, TD-DFT and SHG levels each ran one route for all thirty molecules. `case_studies/07_input_and_geometry_provenance/` measures the per-molecule position.
 
-The raw outputs are committed in the repository on purpose, about 200 MB in total, with the largest single file near 17 MB. Every descriptor is parsed from them in one pass, so keeping them in-tree is what lets a fresh clone reproduce the analysis without a separate download.
+The raw outputs are committed in the repository on purpose, about 211 MB in total, with the largest single file near 17 MB. Every descriptor is parsed from them in one pass, so keeping them in-tree is what lets a fresh clone reproduce the analysis without a separate download.
 
 **Reference level of theory.** The TD-DFT and the dynamic SHG calculations were run at CAM-B3LYP/6-31+G(d,p). The ranked analysis therefore uses the static results at that same level, so the dispersion factor `Fdisp_1064` compares a dynamic and a static response computed with the same functional and basis set. The other three static levels enter the analysis as a cross-functional rank comparison.
 
 ## Contents
 
 - `data/raw/`: the 240 deposited Gaussian outputs, their manifest, grouped by stage and level of theory.
+- `data/raw/dataset_fingerprint.json`: SHA-256 of every deposited output and of every processed table, with one envelope hash per block.
 - `data/processed/master_molecular_descriptors.csv`: the single analysis table, with one column set per static level of theory plus the reference-level columns used for ranking.
 - `data/processed/static_electronic_nlo.csv`: frontier orbitals, dipole, polarizability and static hyperpolarizability, one row per molecule and level of theory.
 - `data/processed/td_dft_states_M1-M30.csv`: all ten calculated singlet states per molecule.
@@ -38,28 +39,61 @@ The raw outputs are committed in the repository on purpose, about 200 MB in tota
 - `src/nlo_screening/`: Gaussian parsers, the extraction layer, geometry descriptors, hyper-Rayleigh averaging, statistics, label placement, figure generation and the pipeline.
 - `master_nlo_workflow.py`: single-file entry point.
 - `results/`: regenerated figures, ranked tables, statistical matrices, the output-validation report and the hyper-Rayleigh averaging cross-check. PNG files are written to `results/figures/`; TIFF, PDF and SVG counterparts go to the `tiff_600dpi`, `pdf_vector` and `svg_vector` subfolders.
+- `results/evidence_pack.json`: the signature of a run, written by every run and not committed: environment, lock-file hash, fingerprint envelopes, timestamps, the seed position, and every headline number with the file and column it was read from.
+- `docs/`: the per-column data dictionary, the reproducibility notes, and `docs/decision_log.jsonl`, the committed record of the analysis choices behind the numbers.
+- `case_studies/`: eight numbered studies, each measuring a claim this repository makes, with the claim inventory in `case_studies/CLAIMS.md`.
+
+## Scope of the deliverable
+
+The deliverable ships two entry surfaces over one analysis package: the `nlo-screening` command-line interface and the importable `nlo_screening` package. It does not ship an HTTP API, because the analysis is a single batch pass over an archive committed inside the repository, with no request-shaped unit of work for an API to expose.
 
 ## Reproduce the analysis
 
-Python 3.10 or newer.
+[`manual.md`](manual.md) walks the whole procedure step by step, from a machine with nothing installed to the regenerated outputs, with the expected output of every command and a troubleshooting section.
+
+Python 3.10 or newer. The deposited tables, statistics and ranked tables were produced on CPython 3.13.12, 64-bit, on Windows 11, with the versions pinned in `requirements.lock.txt`.
+
+The pip route, with the exact environment of the deposited results:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.lock.txt
 python master_nlo_workflow.py
 ```
 
-Alternative editable installation:
+`requirements.txt` carries the same direct dependencies at their minimum versions, for a current environment rather than the archived one.
+
+The conda route:
+
+```bash
+conda env create -f environment.yml
+conda activate nlo-screening
+python master_nlo_workflow.py
+```
+
+Both routes install the same five runtime packages and `pytest`; `environment.yml` pins the interpreter to the 3.13 line the deposited results were produced on. Nothing in the dependency set is channel-specific, so neither route has a feature the other lacks.
+
+Alternative editable installation, which puts the `nlo-screening` command on the path. The command reads the archive from the working directory unless `--repo-root` names another checkout:
 
 ```bash
 pip install -e .
 nlo-screening --repo-root .
 ```
 
-One run parses the 240 archived outputs, writes the seven processed tables, writes the 240 Gaussian inputs and both manifests, recomputes the Spearman matrices, the cross-functional rank comparisons for both response measures, the family-resolved descriptor associations, the family comparisons, the partial-rank analysis, the PCA and the exploratory ridge model, writes the ranked tables, and redraws all sixteen figures. The individual stages are also available separately under `scripts/`.
+One run parses the 240 archived outputs, writes the seven processed tables, writes the 240 Gaussian inputs and both manifests, recomputes the Spearman matrices, the cross-functional rank comparisons for both response measures, the family-resolved descriptor associations, the family comparisons, the partial-rank analysis, the PCA and the exploratory ridge model, writes the ranked tables, redraws all sixteen figures, and closes by writing the dataset fingerprint and the evidence pack. It takes about a minute on the machine recorded in `case_studies/*/runtime.txt`, reading the 211 MB archive once to parse it and once to hash it. The individual stages are also available separately under `scripts/`.
 
-Run the test suite with `pytest`.
+## Tests and case studies
+
+```bash
+pytest                      # the whole suite, one to three minutes
+pytest -m "not slow"        # smoke mode, a few seconds
+python scripts/run_case_studies.py
+```
+
+The `slow` marker covers the four tests that re-read the whole deposited archive and the eight that execute a case study. Smoke mode runs the other 130 and needs no file from `data/raw/`.
+
+`scripts/run_case_studies.py` runs the eight case studies in order and reports the verdict and wall-clock time of each; the same eight runs are also collected by `pytest -m slow`. Each study compares its report against a committed reference and ends in assertions that state the condition under which its claim would be false. `case_studies/CLAIMS.md` maps every claim in this README and in `docs/` to the study that measures it.
 
 ## Main definitions
 

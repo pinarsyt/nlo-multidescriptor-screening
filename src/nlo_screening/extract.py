@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from importlib import resources
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from . import gaussian as g
+from . import gaussian
 from .geometry import calculate_geometry_descriptors
 from .hyper_rayleigh import (
     HyperRayleigh,
@@ -27,9 +28,11 @@ from .levels import (
     ALL_LEVELS,
     DYNAMIC_SHG,
     FREQUENCY,
+    HARTREE_NM_PRODUCT,
     HARTREE_TO_EV,
     MOLECULES,
     REFERENCE_STATIC_SLUG,
+    SHG_FUNDAMENTAL_AU,
     SHG_FUNDAMENTAL_NM,
     STATIC_LEVELS,
     TD_DFT,
@@ -67,7 +70,7 @@ def output_path(repo_root: str | Path, level: Level, molecule: str) -> Path:
 
 def static_hyper_rayleigh(text: str, orientation: str = "input") -> HyperRayleigh:
     """Hyper-Rayleigh averages from the printed static Cartesian tensor."""
-    components = g.parse_static_beta_components(text, orientation)
+    components = gaussian.parse_static_beta_components(text, orientation)
     return closed_form_averages(static_beta_tensor(components))
 
 
@@ -75,7 +78,7 @@ def shg_hyper_rayleigh(
     text: str, wavelength_nm: float = SHG_FUNDAMENTAL_NM, orientation: str = "input"
 ) -> HyperRayleigh:
     """Hyper-Rayleigh averages from the printed beta(-2w;w,w) Cartesian tensor."""
-    _, components = g.parse_shg_beta_components(text, wavelength_nm, orientation)
+    _, components = gaussian.parse_shg_beta_components(text, wavelength_nm, orientation)
     return closed_form_averages(shg_beta_tensor(components))
 
 
@@ -93,20 +96,20 @@ def extract_static(repo_root: str | Path) -> pd.DataFrame:
     for level in STATIC_LEVELS:
         for molecule in MOLECULES:
             path = output_path(repo_root, level, molecule)
-            text = g.read_text(path)
-            if not g.normal_termination(text):
+            text = gaussian.read_text(path)
+            if not gaussian.normal_termination(text):
                 raise ValueError(f"{path} did not terminate normally.")
-            homo_hartree, lumo_hartree = g.parse_frontier_orbitals(text)
+            homo_hartree, lumo_hartree = gaussian.parse_frontier_orbitals(text)
             homo = homo_hartree * HARTREE_TO_EV
             lumo = lumo_hartree * HARTREE_TO_EV
-            alpha = g.parse_static_polarizability(text)
-            beta = g.parse_static_hyperpolarizability(text)
-            dipole = g.parse_dipole_debye(text)
+            alpha = gaussian.parse_static_polarizability(text)
+            beta = gaussian.parse_static_hyperpolarizability(text)
+            dipole = gaussian.parse_dipole_debye(text)
             hrs = static_hyper_rayleigh(text)
             rows.append(
                 {
                     "Molecule": molecule,
-                    "Formula": g.parse_stoichiometry(text),
+                    "Formula": gaussian.parse_stoichiometry(text),
                     "method": level.slug,
                     "functional": level.functional,
                     "basis_set": level.basis_set,
@@ -123,7 +126,7 @@ def extract_static(repo_root: str | Path) -> pd.DataFrame:
                     "beta_static_au": beta.beta_total_au,
                     "beta_static_1e-30_esu": beta.beta_total_1e30_esu,
                     "beta_HRS_au": hrs.beta_hrs,
-                    "beta_HRS_1e-30_esu": hrs.beta_hrs * g.AU_TO_1E30_ESU,
+                    "beta_HRS_1e-30_esu": hrs.beta_hrs * gaussian.AU_TO_1E30_ESU,
                     "depolarization_ratio": hrs.depolarization_ratio,
                 }
             )
@@ -147,10 +150,10 @@ def extract_td_states(repo_root: str | Path) -> pd.DataFrame:
     rows = []
     for molecule in MOLECULES:
         path = output_path(repo_root, TD_DFT, molecule)
-        text = g.read_text(path)
-        if not g.normal_termination(text):
+        text = gaussian.read_text(path)
+        if not gaussian.normal_termination(text):
             raise ValueError(f"{path} did not terminate normally.")
-        for state in g.parse_td_states(text):
+        for state in gaussian.parse_td_states(text):
             rows.append(
                 {
                     "Molecule": molecule,
@@ -186,31 +189,55 @@ def summarise_td_states(states: pd.DataFrame) -> pd.DataFrame:
     return _ordered(pd.DataFrame(rows))
 
 
+# Gaussian echoes the perturbation frequency to six decimals, so the echoed value can
+# differ from the requested one by half a unit in the sixth place.
+SHG_FREQUENCY_TOLERANCE_AU = 1e-6
+
+
+def _check_shg_perturbation_frequency(path: Path, frequency_au: float) -> None:
+    """Confirm the response was computed at the 1064 nm fundamental, not another one.
+
+    The wavelength in the block header is the only other statement of the frequency,
+    and it is printed to one decimal place. The CPHF perturbation frequency is the
+    number the response was actually computed at, so the two are checked against each
+    other rather than one being trusted alone.
+    """
+    if abs(frequency_au - SHG_FUNDAMENTAL_AU) > SHG_FREQUENCY_TOLERANCE_AU:
+        wavelength_nm = HARTREE_NM_PRODUCT / frequency_au
+        raise ValueError(
+            f"{path} reports a CPHF perturbation frequency of {frequency_au:.6f} a.u. "
+            f"({wavelength_nm:.1f} nm), not the {SHG_FUNDAMENTAL_NM:g} nm fundamental "
+            f"({SHG_FUNDAMENTAL_AU:.6f} a.u.) the analysis reads."
+        )
+
+
 def extract_dynamic_shg(repo_root: str | Path) -> pd.DataFrame:
     """Parse beta(-2w;w,w) at the 1064 nm fundamental for every molecule."""
     rows = []
     for molecule in MOLECULES:
         path = output_path(repo_root, DYNAMIC_SHG, molecule)
-        text = g.read_text(path)
-        if not g.normal_termination(text):
+        text = gaussian.read_text(path)
+        if not gaussian.normal_termination(text):
             raise ValueError(f"{path} did not terminate normally.")
-        shg = g.parse_dynamic_shg(text, wavelength_nm=SHG_FUNDAMENTAL_NM, occurrence="first")
-        _, components = g.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM)
+        shg = gaussian.parse_dynamic_shg(text, wavelength_nm=SHG_FUNDAMENTAL_NM, occurrence="first")
+        _, components = gaussian.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM)
         tensor = shg_beta_tensor(components)
         hrs = closed_form_averages(tensor)
+        frequency_au = gaussian.parse_perturbation_frequencies_au(text)[-1]
+        _check_shg_perturbation_frequency(path, frequency_au)
         rows.append(
             {
                 "Molecule": molecule,
                 "method": DYNAMIC_SHG.slug,
                 "fundamental_nm": shg.wavelength_nm,
-                "perturbation_frequency_au": g.parse_perturbation_frequencies_au(text)[-1],
+                "perturbation_frequency_au": frequency_au,
                 "beta_x_SHG_au": shg.beta_x_au,
                 "beta_y_SHG_au": shg.beta_y_au,
                 "beta_z_SHG_au": shg.beta_z_au,
                 "beta_SHG_1064_au": shg.beta_total_au,
                 "beta_SHG_1064_1e-30_esu": shg.beta_total_1e30_esu,
                 "beta_HRS_1064_au": hrs.beta_hrs,
-                "beta_HRS_1064_1e-30_esu": hrs.beta_hrs * g.AU_TO_1E30_ESU,
+                "beta_HRS_1064_1e-30_esu": hrs.beta_hrs * gaussian.AU_TO_1E30_ESU,
                 "depolarization_ratio_1064": hrs.depolarization_ratio,
                 "kleinman_asymmetry_1064": kleinman_asymmetry(tensor),
                 "source_file": f"data/raw/{DYNAMIC_SHG.directory}/{molecule}.out",
@@ -230,14 +257,14 @@ def optimized_geometry(repo_root: str | Path, molecule: str) -> tuple[list[str],
     one structure against a response computed for another.
     """
     path = output_path(repo_root, FREQUENCY, molecule)
-    text = g.read_text(path)
-    if not g.normal_termination(text):
+    text = gaussian.read_text(path)
+    if not gaussian.normal_termination(text):
         raise ValueError(f"{path} did not terminate normally.")
-    summary = g.parse_optimization_summary(text)
+    summary = gaussian.parse_optimization_summary(text)
     if not summary.completed:
         raise ValueError(f"{path} does not report a completed optimization.")
-    elements = [atom[0] for atom in g.parse_input_geometry(text)]
-    records = g.parse_last_standard_orientation(text)
+    elements = [atom[0] for atom in gaussian.parse_input_geometry(text)]
+    records = gaussian.parse_last_standard_orientation(text)
     if len(records) != len(elements):
         raise ValueError(
             f"{path} reports {len(records)} centres but {len(elements)} input atoms."
@@ -288,11 +315,11 @@ def extract_frequency_check(repo_root: str | Path) -> pd.DataFrame:
     rows = []
     for molecule in MOLECULES:
         path = output_path(repo_root, FREQUENCY, molecule)
-        text = g.read_text(path)
-        if not g.normal_termination(text):
+        text = gaussian.read_text(path)
+        if not gaussian.normal_termination(text):
             raise ValueError(f"{path} did not terminate normally.")
-        frequencies = g.parse_harmonic_frequencies(text)
-        summary = g.parse_optimization_summary(text)
+        frequencies = gaussian.parse_harmonic_frequencies(text)
+        summary = gaussian.parse_optimization_summary(text)
         rows.append(
             {
                 "Molecule": molecule,
@@ -404,12 +431,12 @@ def _averaging_check(
     of nine printed six-figure numbers whose leading terms frequently cancel.
     """
     if block == "Beta(0;0,0)":
-        build, parse = static_beta_tensor, g.parse_static_beta_components
+        build, parse = static_beta_tensor, gaussian.parse_static_beta_components
         tensor = build(parse(text, "input"))
         other = build(parse(text, "dipole"))
     else:
-        tensor = shg_beta_tensor(g.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM, "input")[1])
-        other = shg_beta_tensor(g.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM, "dipole")[1])
+        tensor = shg_beta_tensor(gaussian.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM, "input")[1])
+        other = shg_beta_tensor(gaussian.parse_shg_beta_components(text, SHG_FUNDAMENTAL_NM, "dipole")[1])
     closed = closed_form_averages(tensor)
     scale = float(np.abs(tensor).max())
     vector_residual = float(np.abs(gaussian_beta_vector(tensor) - printed_vector).max())
@@ -446,8 +473,8 @@ def validate_hrs_averaging(repo_root: str | Path) -> pd.DataFrame:
     rows = []
     for level in STATIC_LEVELS:
         for molecule in MOLECULES:
-            text = g.read_text(output_path(root, level, molecule))
-            printed = g.parse_static_hyperpolarizability(text)
+            text = gaussian.read_text(output_path(root, level, molecule))
+            printed = gaussian.parse_static_hyperpolarizability(text)
             rows.append(
                 _averaging_check(
                     text,
@@ -458,8 +485,8 @@ def validate_hrs_averaging(repo_root: str | Path) -> pd.DataFrame:
                 )
             )
     for molecule in MOLECULES:
-        text = g.read_text(output_path(root, DYNAMIC_SHG, molecule))
-        printed = g.parse_dynamic_shg(text, wavelength_nm=SHG_FUNDAMENTAL_NM, occurrence="first")
+        text = gaussian.read_text(output_path(root, DYNAMIC_SHG, molecule))
+        printed = gaussian.parse_dynamic_shg(text, wavelength_nm=SHG_FUNDAMENTAL_NM, occurrence="first")
         rows.append(
             _averaging_check(
                 text,
@@ -476,11 +503,11 @@ def validate_raw_outputs(repo_root: str | Path) -> pd.DataFrame:
     """Confirm every archived output terminates normally and carries its key section."""
     root = Path(repo_root)
     checks = {
-        "optimization": lambda text: g.parse_optimization_summary(text).completed,
-        "frequency": lambda text: len(g.parse_harmonic_frequencies(text)) > 0,
-        "static": lambda text: g.parse_static_hyperpolarizability(text).beta_total_au >= 0.0,
-        "td_dft": lambda text: len(g.parse_td_states(text)) > 0,
-        "dynamic_shg": lambda text: g.parse_dynamic_shg(
+        "optimization": lambda text: gaussian.parse_optimization_summary(text).completed,
+        "frequency": lambda text: len(gaussian.parse_harmonic_frequencies(text)) > 0,
+        "static": lambda text: gaussian.parse_static_hyperpolarizability(text).beta_total_au >= 0.0,
+        "td_dft": lambda text: len(gaussian.parse_td_states(text)) > 0,
+        "dynamic_shg": lambda text: gaussian.parse_dynamic_shg(
             text, wavelength_nm=SHG_FUNDAMENTAL_NM, occurrence="first"
         ).beta_total_au
         >= 0.0,
@@ -489,8 +516,8 @@ def validate_raw_outputs(repo_root: str | Path) -> pd.DataFrame:
     for level in ALL_LEVELS:
         for molecule in MOLECULES:
             path = output_path(root, level, molecule)
-            text = g.read_text(path)
-            terminated = g.normal_termination(text)
+            text = gaussian.read_text(path)
+            terminated = gaussian.normal_termination(text)
             try:
                 section_found = bool(checks[level.stage](text))
                 detail = ""

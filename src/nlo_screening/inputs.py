@@ -8,23 +8,21 @@ therefore reconstructed from the output it produced rather than retyped.
 from __future__ import annotations
 
 from pathlib import Path
+
 import pandas as pd
 
-from . import gaussian as g
+from . import gaussian
 from .levels import (
     ALL_LEVELS,
     DYNAMIC_SHG,
-    HARTREE_NM_PRODUCT,
     MOLECULES,
-    SHG_FUNDAMENTAL_NM,
+    SHG_FUNDAMENTAL_AU,
     Level,
 )
 
 # `geom=connectivity` makes Gaussian read a bond-order block that the output does not
 # echo, so the keyword is dropped and the geometry alone drives the optimization.
 DROPPED_ROUTE_KEYWORDS = ("geom=connectivity",)
-
-SHG_FREQUENCY_AU = HARTREE_NM_PRODUCT / SHG_FUNDAMENTAL_NM
 
 
 def _route_for_input(route: str) -> tuple[str, str]:
@@ -42,8 +40,8 @@ def _route_for_input(route: str) -> tuple[str, str]:
 
 def render_input(level: Level, molecule: str, text: str) -> tuple[str, str, str]:
     """Render one Gaussian input. Returns the text, the route used and a provenance note."""
-    header = g.parse_job_header(text)
-    geometry = g.parse_input_geometry(text)
+    header = gaussian.parse_job_header(text)
+    geometry = gaussian.parse_input_geometry(text)
     route, note = _route_for_input(header.route)
 
     lines: list[str] = []
@@ -63,7 +61,7 @@ def render_input(level: Level, molecule: str, text: str) -> tuple[str, str, str]
     lines.append("")
     if level.stage == DYNAMIC_SHG.stage:
         # CPHF=RdFreq reads the fundamental frequency after the molecule specification.
-        lines.append(f"{SHG_FREQUENCY_AU:.10f}")
+        lines.append(f"{SHG_FUNDAMENTAL_AU:.10f}")
         lines.append("")
     return "\n".join(lines) + "\n", route, note
 
@@ -77,7 +75,7 @@ def regenerate_inputs(repo_root: str | Path) -> pd.DataFrame:
         outdir.mkdir(parents=True, exist_ok=True)
         for molecule in MOLECULES:
             source = root / "data/raw" / level.directory / f"{molecule}.out"
-            text = g.read_text(source)
+            text = gaussian.read_text(source)
             rendered, route, note = render_input(level, molecule, text)
             path = outdir / f"{molecule}.gjf"
             path.write_text(rendered, encoding="utf-8", newline="")
@@ -107,7 +105,7 @@ def regenerate_raw_manifest(repo_root: str | Path) -> pd.DataFrame:
     for level in ALL_LEVELS:
         for molecule in MOLECULES:
             path = root / "data/raw" / level.directory / f"{molecule}.out"
-            text = g.read_text(path)
+            text = gaussian.read_text(path)
             rows.append(
                 {
                     "Molecule": molecule,
@@ -116,8 +114,8 @@ def regenerate_raw_manifest(repo_root: str | Path) -> pd.DataFrame:
                     "functional": level.functional,
                     "basis_set": level.basis_set,
                     "file": f"data/raw/{level.directory}/{molecule}.out",
-                    "route": g.parse_route(text),
-                    "normal_termination": g.normal_termination(text),
+                    "route": gaussian.parse_route(text),
+                    "normal_termination": gaussian.normal_termination(text),
                 }
             )
     manifest = pd.DataFrame(rows)

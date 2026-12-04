@@ -4,8 +4,8 @@
 Parse every archived Gaussian output, rebuild the processed tables and the Gaussian
 inputs, recompute the statistics, and redraw the figures and ranked tables.
 """
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
